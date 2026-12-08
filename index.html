@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan of Study Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --page:#2b2d3a; --panel:#1b1e2a; --col:#20242f; --line:#3a3f52; --card-body:#363a47;
+  --text:#e8e9ef; --muted:#9aa0b4;
+  --done:#4a8a1c; --current:#5b9fe3; --planned:#e0762a;
+  --error:#ef4444; --flag:#f4978e; --flag-text:#3a1410; --accent:#8b9cff;
+  --proto:#f5f5f7; --proto-text:#333;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--page);color:var(--text);font-family:Inter,system-ui,sans-serif;font-size:14px;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;cursor:pointer}
+textarea,input,select{font:inherit}
+
+/* Prototype control strip (not part of the design) */
+.proto{background:var(--proto);color:var(--proto-text);display:flex;gap:12px;align-items:center;padding:6px 16px;font-size:12px;flex-wrap:wrap}
+.proto b{font-weight:600}
+.seg{display:inline-flex;border:1px solid #bbb;border-radius:1px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:4px 10px}
+.seg button.on{background:#333;color:#fff}
+.proto .reset{border:1px solid #bbb;background:#fff;border-radius:1px;padding:4px 10px}
+
+/* Top bar */
+.topbar{background:var(--panel);display:flex;align-items:stretch;border-bottom:1px solid var(--line);min-height:64px;flex-wrap:wrap}
+.title{padding:12px 20px;display:flex;flex-direction:column;justify-content:center}
+.title h1{margin:0;font-size:18px;font-weight:600}
+.title span{color:var(--muted);font-size:12px}
+.legend{display:flex;gap:14px;align-items:center;padding:0 20px;color:var(--muted);font-size:12px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:1px;margin-right:6px;vertical-align:-2px}
+.summary{display:flex;gap:16px;align-items:center;padding:0 20px;font-size:13px;margin-left:auto}
+.pill{padding:4px 10px;border-radius:1px;font-weight:600;font-size:12px;border:0}
+.pill.err{background:rgba(239,68,68,.18);color:#ff8a8a}
+.pill.flag{background:rgba(244,151,142,.2);color:var(--flag)}
+.pill.ok{background:rgba(74,138,28,.25);color:#9be36a}
+.tbtn{background:#3a3d4f;border:0;border-left:1px solid var(--line);padding:0 26px;font-size:15px}
+.tbtn:hover{background:#474b60}
+.tbtn.primary{background:#4b4f6b}
+.tbtn:disabled{opacity:.5;cursor:default}
+
+/* Feedback banner */
+.banner{background:#2a3150;border-bottom:1px solid var(--line);padding:10px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.banner .resp{font-weight:600}
+.banner q{color:#cdd3ff}
+.linkbtn{background:none;border:0;color:var(--accent);text-decoration:underline;padding:0}
+
+/* Main area */
+.main{flex:1;display:flex;min-height:0;position:relative}
+.board{flex:1;overflow:auto;padding:16px 20px 24px}
+.board-inner{position:relative;display:flex;gap:48px;align-items:flex-start;width:max-content}
+/* Lines sit above the column background but behind the cards */
+svg.arrows{position:absolute;left:0;top:0;pointer-events:none;z-index:1;overflow:visible}
+.card{z-index:2}
+
+.term{width:176px;display:flex;flex-direction:column}
+.flagslot{height:38px;display:flex;align-items:flex-end}
+.flagtag{background:var(--flag);color:var(--flag-text);font-weight:600;width:100%;text-align:center;padding:8px 4px;font-size:13px}
+.col{background:var(--col);border:1px solid var(--line);min-height:520px;display:flex;flex-direction:column;padding:10px 10px 12px;gap:10px;transition:background .15s}
+.col.drop{background:#2a3044;outline:2px dashed var(--accent);outline-offset:-4px}
+.col.drop-bad{outline:2px dashed var(--error);outline-offset:-4px}
+.colhead{text-align:center}
+.colhead .name{font-size:17px;letter-spacing:.04em;text-transform:uppercase}
+.colhead .meta{color:var(--muted);font-size:11px;margin-top:2px}
+.cards{display:flex;flex-direction:column;gap:16px;flex:1}
+.addbtn{background:none;border:1px solid var(--line);color:var(--text);padding:12px;font-size:14px}
+.addbtn:hover{border-color:var(--accent)}
+
+.card{position:relative;border:0;padding:0;text-align:left;background:none;width:100%;display:block}
+.card .top{height:42px;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center;padding:4px 6px;font-size:11.5px;line-height:1.2;color:#fff}
+.card .bot{background:var(--card-body);display:flex;align-items:center;justify-content:space-between;padding:2px 8px;height:34px}
+.card .code{font-size:14px}
+.card .cr{font-size:22px;color:#cfd2dc}
+.card.done .top{background:var(--done)}
+.card.current .top{background:var(--current)}
+.card.planned .top{background:var(--planned)}
+.card.planned{cursor:grab}
+.card.dragging{opacity:.4}
+.card.has-error{outline:2px solid var(--error);outline-offset:1px}
+.card .erricon{position:absolute;left:-7px;top:-7px;width:18px;height:18px;border-radius:1px;background:var(--error);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.card .dot{position:absolute;right:-8px;top:-8px;width:22px;height:22px;border-radius:1px;background:#c0392b;border:2px solid var(--panel);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.card:focus-visible{outline:2px solid var(--accent)}
+/* Hover focus: the chain stays bright, the rest of the UI goes darker */
+.card,.colhead,.addbtn,.coopblock,.flagtag,.col,.board,.topbar,.banner,.drawer,.readonly,.respond,.adv-left{transition:filter .18s ease,background-color .18s ease}
+body.focus .card:not(.lit),body.focus .colhead,body.focus .addbtn,body.focus .coopblock,body.focus .flagtag{filter:brightness(.4) saturate(.5)}
+body.focus .col{background:#181b24;border-color:#2c3040}
+body.focus .board{background:#22242f}
+body.focus .topbar,body.focus .banner,body.focus .drawer,body.focus .readonly,body.focus .respond,body.focus .adv-left{filter:brightness(.6)}
+.card.lit{z-index:6}
+.card.hovered{outline:2px solid #fff;outline-offset:2px}
+.coopblock{border:1px dashed #6b7190;background:repeating-linear-gradient(45deg,#262a37,#262a37 8px,#2c3040 8px,#2c3040 16px);flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--muted);text-align:center;padding:10px}
+.coopblock strong{color:var(--text);font-size:15px}
+
+/* Right drawer (catalog / feedback) */
+.drawer{width:380px;max-width:100%;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.drawer[hidden]{display:none}
+.drawer-head{display:flex;align-items:center;gap:14px;padding:14px 16px}
+.drawer-head h2{margin:0;font-size:18px;font-weight:500;flex:1;text-align:center}
+.iconbtn{background:none;border:0;padding:4px;color:var(--text)}
+.drawer-body{padding:0 16px 16px;overflow:auto;flex:1}
+.search{width:100%;background:#0f1118;border:1px solid var(--line);color:var(--text);padding:10px 12px;border-radius:1px}
+.chips{display:flex;gap:8px;margin:10px 0 6px;flex-wrap:wrap}
+.chip{background:#2a2e3d;border:1px solid var(--line);border-radius:1px;padding:4px 12px;font-size:12px}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#141625}
+.target{color:var(--muted);font-size:12px;margin:6px 0 10px}
+.catrow{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.catrow .info{flex:1}
+.catrow .c1{font-weight:600}
+.catrow .c2{color:var(--muted);font-size:12px}
+.small{background:#3a3d4f;border:0;padding:6px 12px;border-radius:1px}
+.small:hover{background:#4b4f6b}
+.small.danger{background:#5a2a2a}
+.small.go{background:#2f5d1a}
+
+.fb-section{margin:14px 0}
+.fb-section h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px}
+.fbcard{background:#262a37;border:1px solid var(--line);padding:10px 12px;margin-bottom:8px;border-radius:1px}
+.fbcard .who{color:var(--muted);font-size:12px;margin-bottom:4px}
+.fbcard .acts{display:flex;gap:8px;margin-top:8px}
+.state{font-size:12px;color:var(--muted)}
+.hist{font-size:12.5px;padding:6px 0;border-bottom:1px solid var(--line);display:flex;gap:10px}
+.hist time{color:var(--muted);white-space:nowrap}
+
+/* Modal */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.scrim[hidden]{display:none}
+.modal{background:var(--panel);border:1px solid var(--line);width:460px;max-width:100%;max-height:90vh;overflow:auto;border-radius:1px}
+.modal .mhead{padding:14px 18px 8px;display:flex;align-items:flex-start;gap:10px}
+.modal .mhead h2{margin:0;font-size:17px;flex:1}
+.modal .mhead .sub{color:var(--muted);font-size:12px;margin-top:2px}
+.modal .mbody{padding:0 18px 12px}
+.modal .mfoot{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:13px;margin:6px 0 12px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0}
+.issue{background:rgba(239,68,68,.12);border-left:3px solid var(--error);padding:8px 10px;margin:6px 0;font-size:13px}
+.flagnote{background:rgba(244,151,142,.12);border-left:3px solid var(--flag);padding:8px 10px;margin:6px 0;font-size:13px}
+textarea.input,select.input{width:100%;background:#0f1118;border:1px solid var(--line);color:var(--text);padding:8px 10px;border-radius:1px}
+textarea.input{min-height:80px;resize:vertical}
+label.lbl{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+
+/* Advisor view */
+.adv{flex:1;display:grid;grid-template-columns:330px 1fr;min-height:0}
+.adv-left{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:16px 18px}
+.adv-left h2{margin:0 0 2px;font-size:17px}
+.adv-left .sub{color:var(--muted);font-size:12px;margin-bottom:12px}
+.stat{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+.stat span:first-child{color:var(--muted)}
+.risk{background:var(--flag);color:var(--flag-text);font-size:11px;font-weight:700;padding:2px 8px;border-radius:1px;margin-left:6px}
+.adv-left h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:18px 0 8px}
+.note{background:#262a37;border:1px solid var(--line);padding:10px;font-style:italic;border-radius:1px}
+.terms-mini{display:flex;gap:6px;flex-wrap:wrap}
+.terms-mini div{background:#262a37;border:1px solid var(--line);padding:6px 8px;font-size:11px;text-align:center;border-radius:1px;min-width:62px}
+.terms-mini b{display:block;font-size:13px}
+.adv-right{display:flex;flex-direction:column;min-height:0;min-width:0}
+.adv-right .board{padding-top:8px}
+.readonly{color:var(--muted);font-size:12px;padding:10px 20px 0}
+.respond{background:var(--panel);border-top:1px solid var(--line);padding:14px 20px;display:grid;grid-template-columns:auto 1fr auto;gap:12px 16px;align-items:start}
+.respond h3{margin:0;font-size:14px;grid-column:1/-1}
+.resp-opts{display:flex;gap:8px;flex-wrap:wrap}
+.resp-opts button{background:#2a2e3d;border:1px solid var(--line);padding:9px 16px;border-radius:1px}
+.resp-opts button.on{background:var(--accent);color:#141625;border-color:var(--accent);font-weight:600}
+.respond textarea{min-height:44px}
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--muted);padding:40px;text-align:center}
+
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#eef0ff;color:#141625;padding:10px 16px;border-radius:1px;font-weight:500;z-index:60;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.toast[hidden]{display:none}
+
+@media (max-width:820px){
+  .adv{grid-template-columns:1fr;overflow:auto}
+  .adv-left{border-right:0;border-bottom:1px solid var(--line)}
+  .respond{grid-template-columns:1fr}
+  .drawer{position:absolute;right:0;top:0;bottom:0;z-index:20}
+  .summary{margin-left:0}
+}
+</style>
+</head>
+<body>
+
+<div class="proto" role="region" aria-label="Prototype controls">
+  <b>Prototype</b>
+  <span>View as:</span>
+  <div class="seg"><button id="asStudent" class="on">Student</button><button id="asAdvisor">Advisor</button></div>
+  <button class="reset" id="reset">Reset data</button>
+  <span style="opacity:.7">This strip only controls the prototype. Do not copy it into Figma.</span>
+</div>
+
+<div id="app" style="flex:1;display:flex;flex-direction:column;min-height:0"></div>
+
+<div class="scrim" id="scrim" hidden><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+/* ---------- Sample data (check codes and rules against the SE flowchart) ---------- */
+const CAT = {
+  'GCIS-123':{n:'Software Development & Problem Solving I',cr:4,t:'req'},
+  'GCIS-124':{n:'Software Development & Problem Solving II',cr:4,t:'req',pre:['GCIS-123'],min:'C-'},
+  'MATH-181':{n:'Calculus I',cr:4,t:'req'},
+  'MATH-182':{n:'Calculus II',cr:4,t:'req',pre:['MATH-181'],min:'C-'},
+  'MATH-190':{n:'Discrete Math for Computing',cr:3,t:'req'},
+  'MATH-241':{n:'Linear Algebra',cr:3,t:'req',pre:['MATH-181']},
+  'MATH-251':{n:'Probability and Statistics',cr:3,t:'req',pre:['MATH-182']},
+  'PHYS-211':{n:'University Physics I',cr:4,t:'req',pre:['MATH-181']},
+  'SWEN-101':{n:'Software Engineering Seminar',cr:1,t:'req'},
+  'CSCI-243':{n:'Mechanics of Programming',cr:3,t:'req',pre:['GCIS-124']},
+  'SWEN-250':{n:'Personal Software Engineering',cr:3,t:'req',pre:['GCIS-124']},
+  'SWEN-261':{n:'Introduction to Software Engineering',cr:3,t:'req',pre:['GCIS-124']},
+  'SWEN-262':{n:'Engineering of Software Subsystems',cr:3,t:'req',pre:['SWEN-261']},
+  'SWEN-344':{n:'Web Engineering',cr:3,t:'req',pre:['SWEN-262']},
+  'SWEN-352':{n:'Software Testing',cr:3,t:'req',pre:['SWEN-261']},
+  'SWEN-331':{n:'Engineering Secure Software',cr:3,t:'req',pre:['SWEN-261'],coop:'one'},
+  'SWEN-342':{n:'Concurrent & Distributed Systems',cr:3,t:'req',pre:['SWEN-262']},
+  'SWEN-343':{n:'Engineering of Enterprise Software',cr:3,t:'req',pre:['SWEN-344']},
+  'SWEN-440':{n:'Software System Requirements & Architecture',cr:3,t:'req',pre:['SWEN-262'],coop:'one'},
+  'SWEN-561':{n:'Senior Project I',cr:3,t:'req',pre:['SWEN-440'],coop:'all',off:['Fall']},
+  'SWEN-562':{n:'Senior Project II',cr:3,t:'req',pre:['SWEN-561'],off:['Spring']},
+  'SWEN-356':{n:'Mobile App Development',cr:3,t:'elec',pre:['SWEN-261']},
+  'SWEN-386':{n:'Game Software Engineering',cr:3,t:'elec',pre:['SWEN-262']},
+  'GEN-ED':{n:'General Education Elective',cr:3,t:'elec',multi:true},
+  'PROF-EL':{n:'Professional Elective',cr:3,t:'elec',multi:true},
+  'MATH-EL':{n:'Math / Science Elective',cr:3,t:'elec',multi:true},
+  'OPEN-EL':{n:'Open Elective',cr:3,t:'elec',multi:true},
+};
+const TOTAL = 127;
+const STUDENT = {name:'J. Smith', year:'3rd year', standing:'Probation', gpa:'2.40', note:'Trying to graduate early.'};
+
+function seed(){
+  const T = (id,name,season,status,coop=false,coopN=0)=>({id,name,season,status,coop,coopN});
+  const terms = [
+    T('F24','Fall 2024','Fall','done'), T('S25','Spring 2025','Spring','done'),
+    T('F25','Fall 2025','Fall','done'), T('S26','Spring 2026','Spring','done'),
+    T('U26','Summer 2026','Summer','done',true,1), T('F26','Fall 2026','Fall','current'),
+    T('S27','Spring 2027','Spring','planned'), T('U27','Summer 2027','Summer','planned',true,2),
+    T('F27','Fall 2027','Fall','planned'), T('S28','Spring 2028','Spring','planned',true,3),
+    T('F28','Fall 2028','Fall','planned'), T('S29','Spring 2029','Spring','planned'),
+  ];
+  const plan = {
+    F24:[['GCIS-123','B'],['MATH-181','C'],['SWEN-101','A'],['GEN-ED','B+'],['GEN-ED','A-']],
+    S25:[['GCIS-124','B-'],['MATH-182','C-'],['MATH-190','B'],['GEN-ED','A']],
+    F25:[['SWEN-250','B+'],['SWEN-261','B'],['CSCI-243','C+'],['PHYS-211','C']],
+    S26:[['SWEN-262','C'],['MATH-241','D'],['GEN-ED','B'],['MATH-EL','C+']],
+    F26:[['SWEN-344'],['SWEN-352'],['MATH-251'],['GEN-ED']],
+    S27:[['SWEN-342'],['SWEN-343'],['SWEN-331'],['PROF-EL'],['GEN-ED'],['GEN-ED']],
+    F27:[['SWEN-440'],['SWEN-561'],['PROF-EL'],['MATH-EL']],
+    F28:[['PROF-EL'],['GEN-ED'],['OPEN-EL']],
+    S29:[['SWEN-562'],['OPEN-EL'],['GEN-ED']],
+  };
+  let n=0; const items=[];
+  for(const [term,list] of Object.entries(plan)) list.forEach(([code,grade])=>items.push({id:'i'+(++n),code,term,grade}));
+  return {terms,items,comments:[],feedback:null,sent:null,history:[],nid:n};
+}
+
+let S = seed();
+let role = 'student';
+let drawer = null;          // 'catalog' | 'feedback' | null
+let catTarget = null;       // term id for "Add class"
+let catFilter = 'all', catQuery = '';
+let advResp = null, advText = '';
+
+/* ---------- Helpers ---------- */
+const $ = s=>document.querySelector(s);
+const esc = s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tIdx = id=>S.terms.findIndex(t=>t.id===id);
+const term = id=>S.terms.find(t=>t.id===id);
+const status = it=>term(it.term).status;
+const now = ()=>new Date().toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+function log(text){S.history.unshift({at:now(),text})}
+function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2600)}
+const termCredits = id=>S.items.filter(i=>i.term===id).reduce((a,i)=>a+CAT[i.code].cr,0);
+const totalCredits = ()=>S.items.reduce((a,i)=>a+CAT[i.code].cr,0);
+const doneCredits = ()=>S.items.filter(i=>status(i)==='done').reduce((a,i)=>a+CAT[i.code].cr,0);
+const highestLoad = ()=>Math.max(...S.terms.filter(t=>t.status==='done'&&!t.coop).map(t=>termCredits(t.id)));
+const coopsDone = ()=>S.terms.filter(t=>t.coop&&t.status==='done').length;
+const coopsAll = ()=>S.terms.filter(t=>t.coop).length;
+const openComments = id=>S.comments.filter(c=>c.itemId===id&&c.state==='open');
+
+/* ---------- Rule checks (errors block nothing, they only show) ---------- */
+function issues(it){
+  const c=CAT[it.code], ti=tIdx(it.term), out=[];
+  if(status(it)!=='planned') return out;
+  (c.pre||[]).forEach(p=>{
+    const pi=S.items.find(x=>x.code===p);
+    if(!pi) out.push(`Needs ${p} (${CAT[p].n}). It is not in your plan.`);
+    else if(tIdx(pi.term)>=ti) out.push(`Needs ${p} first. Move ${it.code} to a semester after ${term(pi.term).name}.`);
+  });
+  const coops=S.terms.map((t,i)=>t.coop?i:-1).filter(i=>i>=0);
+  if(c.coop==='one'&&!coops.some(i=>i<ti)) out.push('Needs at least one completed co-op before this semester.');
+  if(c.coop==='all'&&coops.some(i=>i>ti)){const last=S.terms[Math.max(...coops)];out.push(`Needs all ${coops.length} co-ops first. Your last co-op is in ${last.name}.`)}
+  if(c.off&&!c.off.includes(term(it.term).season)) out.push(`Offered only in ${c.off.join(' and ')}.`);
+  return out;
+}
+function termFlags(t){
+  if(t.coop||t.status==='done') return [];
+  const cr=termCredits(t.id), f=[];
+  if(cr>=18) f.push({short:`${cr} CREDITS`,long:`${t.name} has ${cr} credits.`+(highestLoad()<18?` The highest load so far is ${highestLoad()} credits.`:'')});
+  if(t.season==='Summer'&&cr>=12) f.push({short:`HEAVY SUMMER`,long:`${t.name} has ${cr} credits in the summer.`});
+  return f;
+}
+const allErrors = ()=>S.items.flatMap(it=>issues(it).map(m=>({it,m})));
+const allFlags = ()=>S.terms.flatMap(t=>termFlags(t));
+
+/* ---------- Board (shared by both views) ---------- */
+function boardHTML(mode){
+  return `<div class="board" id="board"><div class="board-inner" id="inner"><svg class="arrows" id="arrows"></svg>
+  ${S.terms.map(t=>{
+    const fl=termFlags(t), cr=termCredits(t.id);
+    const items=S.items.filter(i=>i.term===t.id);
+    const meta=t.coop?(t.status==='done'?'Completed':'Planned'):`${t.status==='done'?'Completed':t.status==='current'?'In progress':'Planned'} · ${cr} cr`;
+    return `<div class="term">
+      <div class="flagslot">${fl.length?`<div class="flagtag" title="${esc(fl.map(f=>f.long).join(' '))}">${fl.length? '&gt; '+esc(fl[0].short):''}</div>`:''}</div>
+      <div class="col" data-term="${t.id}">
+        <div class="colhead"><div class="name">${esc(t.season)}</div><div class="meta">${esc(t.name.split(' ')[1])} · ${meta}</div></div>
+        ${t.coop?`<div class="coopblock"><strong>Co-op ${t.coopN}</strong><span>No classes this semester</span></div>`:
+        `<div class="cards">${items.map(it=>cardHTML(it,mode)).join('')}</div>
+         ${mode==='student'&&t.status==='planned'?`<button class="addbtn" data-add="${t.id}">Add class</button>`:''}`}
+      </div></div>`;
+  }).join('')}</div></div>`;
+}
+function cardHTML(it,mode){
+  const c=CAT[it.code], st=status(it), err=issues(it), oc=openComments(it.id).length;
+  const drag=mode==='student'&&st==='planned';
+  return `<button class="card ${st} ${err.length?'has-error':''}" data-item="${it.id}" ${drag?'draggable="true"':''}
+    aria-label="${esc(it.code+' '+c.n+', '+c.cr+' credits'+(err.length?', has an error':''))}">
+    ${err.length?'<span class="erricon">!</span>':''}
+    ${oc?`<span class="dot">${oc}</span>`:''}
+    <div class="top">${esc(c.n)}</div>
+    <div class="bot"><span class="code">${esc(it.code)}</span><span class="cr">${c.cr}</span></div>
+  </button>`;
+}
+
+/* Prerequisite arrows: show the full chain of the hovered course and dim the rest */
+let hoverId=null;
+function clearFocus(){
+  hoverId=null;
+  const s=$('#arrows'); if(s) s.innerHTML='';
+  document.body.classList.remove('focus');
+  document.querySelectorAll('.lit,.hovered').forEach(x=>x.classList.remove('lit','hovered'));
+}
+/* Right-angle path through a list of points, with rounded corners. */
+function ortho(pts){
+  pts=pts.filter((p,i)=>i===0||Math.abs(p[0]-pts[i-1][0])+Math.abs(p[1]-pts[i-1][1])>0.5);
+  let d=`M${pts[0][0]},${pts[0][1]}`;
+  for(let i=1;i<pts.length-1;i++){
+    const [px,py]=pts[i-1],[cx,cy]=pts[i],[nx,ny]=pts[i+1];
+    const l1=Math.hypot(cx-px,cy-py), l2=Math.hypot(nx-cx,ny-cy), r=Math.min(1,l1/2,l2/2);
+    const ax=cx-(cx-px)/l1*r, ay=cy-(cy-py)/l1*r, bx=cx+(nx-cx)/l2*r, by=cy+(ny-cy)/l2*r;
+    d+=` L${ax},${ay} Q${cx},${cy} ${bx},${by}`;
+  }
+  const e=pts[pts.length-1]; return d+` L${e[0]},${e[1]}`;
+}
+function drawArrows(id){
+  if(id===hoverId) return;
+  clearFocus(); hoverId=id;
+  const svg=$('#arrows'), inner=$('#inner'); if(!svg) return;
+  const it=S.items.find(i=>i.id===id); if(!it) return;
+  const byCode=code=>S.items.find(i=>i.code===code);
+  const edges=new Set(), seen=new Set();
+  const up=x=>{if(seen.has('u'+x.id))return;seen.add('u'+x.id);(CAT[x.code].pre||[]).forEach(p=>{const pi=byCode(p);if(pi){edges.add(pi.id+'>'+x.id);up(pi)}})};
+  const down=x=>{if(seen.has('d'+x.id))return;seen.add('d'+x.id);S.items.filter(y=>(CAT[y.code].pre||[]).includes(x.code)).forEach(y=>{edges.add(x.id+'>'+y.id);down(y)})};
+  up(it);down(it);
+  if(!edges.size) return;
+
+  // Highlight the chain and dim everything else
+  document.body.classList.add('focus');
+  const lit=new Set([id]); edges.forEach(e=>e.split('>').forEach(x=>lit.add(x)));
+  lit.forEach(x=>document.querySelector(`[data-item="${x}"]`)?.classList.add('lit'));
+  document.querySelector(`[data-item="${id}"]`)?.classList.add('hovered');
+
+  const ir=inner.getBoundingClientRect();
+  svg.setAttribute('width',inner.scrollWidth);svg.setAttribute('height',inner.scrollHeight);
+  const rel=r=>({l:r.left-ir.left,r:r.right-ir.left,t:r.top-ir.top,b:r.bottom-ir.top});
+  const colBox=S.terms.map(t=>rel(document.querySelector(`.col[data-term="${t.id}"]`).getBoundingClientRect()));
+  const PAD=3, RUN=14, ROWGAP=16;
+
+  // 1. Build the edges with their geometry
+  const lines=[];
+  edges.forEach(e=>{
+    const [a,b]=e.split('>'), ea=document.querySelector(`[data-item="${a}"]`), eb=document.querySelector(`[data-item="${b}"]`);
+    if(!ea||!eb) return;
+    const ra=rel(ea.getBoundingClientRect()), rb=rel(eb.getBoundingClientRect());
+    const ta=tIdx(S.items.find(i=>i.id===a).term), tb=tIdx(S.items.find(i=>i.id===b).term);
+    lines.push({ta,tb,ra,rb,y1:(ra.t+ra.b)/2,y2:(rb.t+rb.b)/2,bad:ta>=tb,skip:tb-ta>1,src:a});
+  });
+
+  // 2. Give each vertical segment its own lane in its gap
+  const gapSegs={};  // gap k = space between column k and column k+1
+  const addSeg=(k,l,key,y0,y1)=>(gapSegs[k]=gapSegs[k]||[]).push({l,key,top:Math.min(y0,y1)});
+  lines.filter(l=>!l.bad).forEach(l=>{
+    if(l.skip){
+      l.track=l.ra.b+ROWGAP/2;           // gap below the source card
+      addSeg(l.ta,l,'out',l.y1,l.track);  // first turn: after the source column
+      addSeg(l.tb-1,l,'in',l.track,l.y2); // last turn: before the target column
+    } else addSeg(l.ta,l,'in',l.y1,l.y2);
+  });
+  Object.entries(gapSegs).forEach(([k,segs])=>{
+    k=+k;
+    const x0=colBox[k].r+8, x1=colBox[k+1].l-PAD-RUN;
+    segs.sort((p,q)=>p.top-q.top);
+    const n=segs.length, step=n>1?Math.min(6,(x1-x0)/(n-1)):0, mid=(x0+x1)/2;
+    segs.forEach((s,i)=>{const x=n>1?mid+(i-(n-1)/2)*step:mid; s.l[s.key==='out'?'laneOut':'laneIn']=x});
+  });
+  // Separate skip lines that share the same row gap
+  const tracks={}; lines.filter(l=>l.skip&&!l.bad).forEach(l=>(tracks[Math.round(l.track)]=tracks[Math.round(l.track)]||[]).push(l));
+  Object.values(tracks).forEach(g=>g.forEach((l,i)=>l.track+=(i-(g.length-1)/2)*5));
+
+  // 3. Draw. Each line has a dark outline, so a crossing shows as a bridge.
+  let html=`<defs>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="0" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#fff"/></marker>
+    <marker id="ahr" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="0" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#ef4444"/></marker></defs>`;
+  const dots=new Set();
+  lines.sort((p,q)=>p.y1-q.y1).forEach(l=>{
+    let pts;
+    if(l.bad){
+      const same=l.ta===l.tb;
+      const sx=same?l.ra.r+PAD:l.ra.l-PAD, tx=l.rb.r+PAD, gx=(same?l.ra.r:l.rb.r)+18;
+      pts=[[sx,l.y1],[gx,l.y1],[gx,l.y2],[tx,l.y2]];
+    } else {
+      const sx=l.ra.r+PAD, tx=l.rb.l-PAD;
+      pts=l.skip
+        ? [[sx,l.y1],[l.laneOut,l.y1],[l.laneOut,l.track],[l.laneIn,l.track],[l.laneIn,l.y2],[tx,l.y2]]
+        : [[sx,l.y1],[l.laneIn,l.y1],[l.laneIn,l.y2],[tx,l.y2]];
+    }
+    // Stop the line where the arrowhead starts, so the tip of the arrowhead is the true end
+    const [px,py]=pts[pts.length-2], last=pts[pts.length-1];
+    const len=Math.hypot(last[0]-px,last[1]-py)||1, AH=8;
+    pts[pts.length-1]=[last[0]-(last[0]-px)/len*AH, last[1]-(last[1]-py)/len*AH];
+    const d=ortho(pts), col=l.bad?'#ef4444':'#fff';
+    html+=`<path d="${d}" fill="none" stroke="#14161e" stroke-width="6" stroke-linejoin="round"/>`;
+    html+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="butt" stroke-linejoin="round" ${l.bad?'stroke-dasharray="5 4"':''} marker-end="url(#${l.bad?'ahr':'ah'})"/>`;
+    dots.add(pts[0].join(','));
+  });
+  dots.forEach(k=>{const [x,y]=k.split(',');html+=`<circle cx="${x}" cy="${y}" r="3.5" fill="#fff" stroke="#14161e" stroke-width="2"/>`});
+  svg.innerHTML=html;
+}
+
+function wireBoard(mode){
+  const board=$('#board');
+  board.addEventListener('mouseover',e=>{const c=e.target.closest('.card');if(c)drawArrows(c.dataset.item)});
+  board.addEventListener('mouseout',e=>{const c=e.target.closest('.card');if(c&&!c.contains(e.relatedTarget)&&!e.relatedTarget?.closest?.('.card'))clearFocus()});
+  board.addEventListener('focusin',e=>{const c=e.target.closest('.card');if(c)drawArrows(c.dataset.item)});
+  board.addEventListener('focusout',e=>{if(!e.relatedTarget?.closest?.('.card'))clearFocus()});
+  board.addEventListener('click',e=>{
+    const c=e.target.closest('.card'); if(c){mode==='student'?openCourse(c.dataset.item):openAdvisorCourse(c.dataset.item);return}
+    const a=e.target.closest('[data-add]'); if(a){catTarget=a.dataset.add;drawer='catalog';render();setTimeout(()=>$('#search')?.focus(),0)}
+  });
+  if(mode!=='student') return;
+  let dragId=null;
+  board.addEventListener('dragstart',e=>{const c=e.target.closest('.card');if(!c)return;dragId=c.dataset.item;clearFocus();c.classList.add('dragging');e.dataTransfer.effectAllowed='move'});
+  board.addEventListener('dragend',e=>{document.querySelectorAll('.dragging,.drop,.drop-bad').forEach(x=>x.classList.remove('dragging','drop','drop-bad'))});
+  board.addEventListener('dragover',e=>{const col=e.target.closest('.col');if(!col||!dragId)return;e.preventDefault();
+    document.querySelectorAll('.drop,.drop-bad').forEach(x=>x.classList.remove('drop','drop-bad'));
+    const t=term(col.dataset.term);col.classList.add(t.coop||t.status!=='planned'?'drop-bad':'drop')});
+  board.addEventListener('drop',e=>{const col=e.target.closest('.col');if(!col||!dragId)return;e.preventDefault();
+    moveItem(dragId,col.dataset.term);dragId=null});
+}
+
+/* ---------- Actions ---------- */
+function moveItem(id,to,why){
+  const it=S.items.find(i=>i.id===id), t=term(to);
+  if(t.coop){toast(`${t.name} is a co-op block. It holds no classes.`);render();return false}
+  if(t.status!=='planned'){toast('You can only change future semesters.');render();return false}
+  if(it.term===to){render();return false}
+  const from=term(it.term).name; it.term=to;
+  log(`${why||'Moved'} ${it.code} from ${from} to ${t.name}.`);
+  render(); return true;
+}
+function removeItem(id){
+  const it=S.items.find(i=>i.id===id);
+  S.items=S.items.filter(i=>i.id!==id);
+  log(`Removed ${it.code} from ${term(it.term).name}.`);
+  closeModal(); render(); toast(`Removed ${it.code}.`);
+}
+function addItem(code){
+  const t=term(catTarget);
+  S.items.push({id:'i'+(++S.nid),code,term:catTarget});
+  log(`Added ${code} to ${t.name}.`);
+  render(); toast(`Added ${code} to ${t.name}.`);
+}
+
+/* ---------- Modals ---------- */
+function openModal(html){$('#modal').innerHTML=html;$('#scrim').hidden=false;setTimeout(()=>$('#modal').querySelector('button,textarea')?.focus(),0)}
+function closeModal(){$('#scrim').hidden=true}
+$('#scrim').addEventListener('click',e=>{if(e.target.id==='scrim')closeModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#scrim').hidden)closeModal();else if(drawer){drawer=null;render()}}});
+
+function courseDetails(it){
+  const c=CAT[it.code], st=status(it);
+  return `<dl class="kv">
+    <dt>Semester</dt><dd>${esc(term(it.term).name)}</dd>
+    <dt>Status</dt><dd>${st==='done'?'Completed':st==='current'?'In progress':'Planned'}</dd>
+    ${it.grade?`<dt>Grade</dt><dd>${esc(it.grade)} <span class="state">(from official record)</span></dd>`:''}
+    <dt>Prerequisites</dt><dd>${(c.pre||[]).map(p=>esc(p)+(c.min?` (${c.min} or better)`:'')).join(', ')||'None'}</dd>
+    ${c.coop?`<dt>Co-op</dt><dd>${c.coop==='one'?'Needs 1 completed co-op':'Needs all co-ops'}</dd>`:''}
+    ${c.off?`<dt>Offered</dt><dd>${c.off.join(', ')} only</dd>`:''}
+  </dl>`;
+}
+function commentCard(cm,forStudent){
+  const it=S.items.find(i=>i.id===cm.itemId);
+  const sug=cm.to?`<div style="margin-top:6px"><b>Suggestion:</b> move ${esc(it?.code||'')} to ${esc(term(cm.to).name)}</div>`:'';
+  const acts=forStudent&&cm.state==='open'?`<div class="acts">${cm.to?`<button class="small go" data-apply="${cm.id}">Apply suggestion</button>`:''}<button class="small" data-dismiss="${cm.id}">${cm.to?'Keep my plan':'Mark as read'}</button></div>`:
+    cm.state!=='open'?`<div class="state" style="margin-top:6px">${cm.state==='applied'?'Applied':cm.to?'Kept the plan':'Read'}</div>`:'';
+  return `<div class="fbcard"><div class="who">Advisor · ${esc(cm.at)}${it?` · on ${esc(it.code)}`:''}</div>${esc(cm.text)}${sug}${acts}</div>`;
+}
+function openCourse(id){
+  const it=S.items.find(i=>i.id===id), c=CAT[it.code], err=issues(it), st=status(it);
+  const cms=S.comments.filter(x=>x.itemId===id);
+  openModal(`<div class="mhead"><div style="flex:1"><h2>${esc(c.n)}</h2><div class="sub">${esc(it.code)} · ${c.cr} credits</div></div><button class="iconbtn" data-close aria-label="Close">✕</button></div>
+    <div class="mbody">${courseDetails(it)}
+      ${err.map(m=>`<div class="issue">${esc(m)}</div>`).join('')}
+      ${cms.length?`<label class="lbl">Advisor comments</label>${cms.map(x=>commentCard(x,true)).join('')}`:''}
+      ${st!=='planned'?`<p class="state">This course comes from your official record. You cannot change it.</p>`:''}
+    </div>
+    <div class="mfoot">${st==='planned'?`<button class="small danger" data-remove="${id}">Remove from plan</button>`:''}<button class="small" data-close>Close</button></div>`);
+}
+function openAdvisorCourse(id){
+  const it=S.items.find(i=>i.id===id), c=CAT[it.code], err=issues(it), st=status(it);
+  const cms=S.comments.filter(x=>x.itemId===id);
+  const targets=S.terms.filter(t=>t.status==='planned'&&!t.coop&&t.id!==it.term);
+  openModal(`<div class="mhead"><div style="flex:1"><h2>${esc(c.n)}</h2><div class="sub">${esc(it.code)} · ${c.cr} credits</div></div><button class="iconbtn" data-close aria-label="Close">✕</button></div>
+    <div class="mbody">${courseDetails(it)}
+      ${err.map(m=>`<div class="issue">${esc(m)}</div>`).join('')}
+      ${cms.map(x=>commentCard(x,false)).join('')}
+      <label class="lbl" for="cmText">Comment on this course</label>
+      <textarea class="input" id="cmText" placeholder="For example: This semester is heavy. Think about a summer course."></textarea>
+      ${st==='planned'?`<label class="lbl" for="cmTo">Suggest a move (optional)</label>
+      <select class="input" id="cmTo"><option value="">No suggestion</option>${targets.map(t=>`<option value="${t.id}">Move to ${esc(t.name)}</option>`).join('')}</select>`:''}
+    </div>
+    <div class="mfoot"><button class="small" data-close>Cancel</button><button class="small go" data-addcomment="${id}">Add comment</button></div>`);
+}
+function openSend(){
+  const e=allErrors().length, f=allFlags().length;
+  openModal(`<div class="mhead"><div style="flex:1"><h2>Send plan to advisor</h2><div class="sub">Your advisor can read the plan and add comments. They cannot change it.</div></div><button class="iconbtn" data-close aria-label="Close">✕</button></div>
+    <div class="mbody">
+      ${e?`<div class="issue">Your plan has ${e} error${e>1?'s':''}. You can still send it, and your advisor can talk about it with you.</div>`:''}
+      ${f?`<div class="flagnote">Your plan has ${f} flag${f>1?'s':''}. Flags are topics for your meeting. They do not block the plan.</div>`:''}
+      <label class="lbl" for="sendNote">Note to your advisor (optional)</label>
+      <textarea class="input" id="sendNote">${esc(STUDENT.note)}</textarea>
+    </div>
+    <div class="mfoot"><button class="small" data-close>Cancel</button><button class="small go" data-dosend>Send</button></div>`);
+}
+$('#modal').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if(b.hasAttribute('data-close')) closeModal();
+  else if(b.dataset.remove) removeItem(b.dataset.remove);
+  else if(b.hasAttribute('data-dosend')){S.sent={at:now(),note:$('#sendNote').value.trim()};S.feedback=null;log('Sent the plan to the advisor.');closeModal();render();toast('Plan sent to your advisor.')}
+  else if(b.dataset.addcomment){
+    const text=$('#cmText').value.trim(), to=$('#cmTo')?.value||null;
+    if(!text){$('#cmText').focus();toast('Write a comment first.');return}
+    S.comments.push({id:'c'+Date.now(),itemId:b.dataset.addcomment,text,to,state:'draft',at:now()});
+    closeModal();render();toast('Comment added. The student sees it when you send your response.');
+  }
+  else handleCommentAction(b);
+});
+function handleCommentAction(b){
+  if(b.dataset.apply){const cm=S.comments.find(c=>c.id===b.dataset.apply);if(moveItem(cm.itemId,cm.to,'Applied advisor suggestion: moved')){cm.state='applied';closeModal();render();toast('Suggestion applied.')}return true}
+  if(b.dataset.dismiss){const cm=S.comments.find(c=>c.id===b.dataset.dismiss);cm.state='dismissed';log(cm.to?`Kept the plan instead of an advisor suggestion.`:'Read an advisor comment.');closeModal();render();return true}
+  return false;
+}
+
+/* ---------- Views ---------- */
+function render(){
+  const scroll=$('#board')?.scrollLeft||0;
+  clearFocus();
+  $('#app').innerHTML = role==='student'?studentView():advisorView();
+  if($('#board')){$('#board').scrollLeft=scroll;wireBoard(role)}
+  wireView();
+}
+
+function studentView(){
+  const e=allErrors().length, f=allFlags().length;
+  const visible=S.comments.filter(c=>c.state!=='draft');
+  const open=visible.filter(c=>c.state==='open').length;
+  return `
+  <header class="topbar">
+    <div class="title"><h1>My Plan of Study</h1><span>${esc(STUDENT.name)} · BS Software Engineering</span></div>
+    <div class="legend"><span><i style="background:var(--done)"></i>Completed</span><span><i style="background:var(--current)"></i>In progress</span><span><i style="background:var(--planned)"></i>Still needed</span></div>
+    <div class="summary">
+      <span>${doneCredits()} / ${TOTAL} credits done · ${totalCredits()} planned</span>
+      ${e?`<span class="pill err">${e} error${e>1?'s':''}</span>`:'<span class="pill ok">No errors</span>'}
+      ${f?`<span class="pill flag">${f} flag${f>1?'s':''}</span>`:''}
+    </div>
+    <button class="tbtn" id="save">Save</button>
+    <button class="tbtn primary" id="send">${S.sent&&!S.feedback?'Sent ✓':'Send to Advisor'}</button>
+  </header>
+  ${S.feedback?`<div class="banner"><span>Advisor response:</span><span class="resp">${esc(S.feedback.resp)}</span>${S.feedback.text?`<q>${esc(S.feedback.text)}</q>`:''}<button class="linkbtn" id="openFb">${open?`View ${open} open comment${open>1?'s':''}`:'View feedback and history'}</button></div>`:
+    S.sent?`<div class="banner"><span>Sent to your advisor on ${esc(S.sent.at)}. You can keep editing.</span><button class="linkbtn" id="openFb">View history</button></div>`:''}
+  <div class="main">
+    ${boardHTML('student')}
+    ${drawer==='catalog'?catalogHTML():drawer==='feedback'?feedbackHTML():''}
+  </div>`;
+}
+
+function catalogHTML(){
+  const q=catQuery.toLowerCase();
+  const inPlan=new Set(S.items.map(i=>i.code));
+  const list=Object.entries(CAT).filter(([code,c])=>(c.multi||!inPlan.has(code))
+    &&(catFilter==='all'||c.t===catFilter)&&(!q||code.toLowerCase().includes(q)||c.n.toLowerCase().includes(q)));
+  return `<aside class="drawer" aria-label="Courses catalog">
+    <div class="drawer-head"><button class="iconbtn" id="closeDrawer" aria-label="Close catalog"><svg width="44" height="34" viewBox="0 0 44 34"><path d="M2 11h22V2l18 15-18 15v-9H2z" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg></button><h2>Courses Catalog</h2></div>
+    <div class="drawer-body">
+      <input class="search" id="search" placeholder="Search by code or name" value="${esc(catQuery)}" aria-label="Search courses">
+      <div class="chips">${[['all','All'],['req','Required'],['elec','Electives']].map(([k,l])=>`<button class="chip ${catFilter===k?'on':''}" data-filter="${k}">${l}</button>`).join('')}</div>
+      <div class="target">Adding to <b>${esc(term(catTarget).name)}</b> · ${termCredits(catTarget)} credits now</div>
+      ${list.map(([code,c])=>`<div class="catrow"><div class="info"><div class="c1">${esc(code)} · ${c.cr} cr</div><div class="c2">${esc(c.n)}${c.pre?` · needs ${esc(c.pre.join(', '))}`:''}</div></div><button class="small" data-pick="${code}">Add</button></div>`).join('')||'<p class="state">No courses match.</p>'}
+    </div></aside>`;
+}
+
+function feedbackHTML(){
+  const visible=S.comments.filter(c=>c.state!=='draft');
+  return `<aside class="drawer" aria-label="Feedback and history">
+    <div class="drawer-head"><button class="iconbtn" id="closeDrawer" aria-label="Close">✕</button><h2>Feedback &amp; History</h2></div>
+    <div class="drawer-body">
+      ${S.feedback?`<div class="fb-section"><h3>Advisor response</h3><div class="fbcard"><div class="who">${esc(S.feedback.at)}</div><b>${esc(S.feedback.resp)}</b>${S.feedback.text?`<div style="margin-top:4px">${esc(S.feedback.text)}</div>`:''}</div></div>`:''}
+      ${visible.length?`<div class="fb-section"><h3>Comments on courses</h3>${visible.map(c=>commentCard(c,true)).join('')}</div>`:''}
+      <div class="fb-section"><h3>Change history</h3>${S.history.map(h=>`<div class="hist"><time>${esc(h.at)}</time><span>${esc(h.text)}</span></div>`).join('')||'<p class="state">No changes yet.</p>'}</div>
+    </div></aside>`;
+}
+
+function advisorView(){
+  if(!S.sent) return `<div class="empty"><h2 style="color:var(--text);margin:0">No review request</h2><p>The student has not sent a plan for review yet.</p><button class="small" id="goStudent">Switch to the student view</button></div>`;
+  const errs=allErrors(), flags=allFlags(), drafts=S.comments.filter(c=>c.state==='draft');
+  const past=S.terms.filter(t=>t.status==='done'&&!t.coop);
+  return `<div class="adv">
+    <aside class="adv-left">
+      <h2>Student: ${esc(STUDENT.name)} (${esc(STUDENT.year)})</h2>
+      <div class="sub">Plan sent ${esc(S.sent.at)}</div>
+      <div class="stat"><span>Standing</span><span>${esc(STUDENT.standing)}<span class="risk">RISK</span></span></div>
+      <div class="stat"><span>Cumulative GPA</span><span>${STUDENT.gpa}</span></div>
+      <div class="stat"><span>Highest load</span><span>${highestLoad()} cr</span></div>
+      <div class="stat"><span>Co-ops done</span><span>${coopsDone()} of ${coopsAll()}</span></div>
+      <div class="stat"><span>Credits done</span><span>${doneCredits()} of ${TOTAL}</span></div>
+      <h3>Risk flags (automatic)</h3>
+      <div class="flagnote">Student is on ${esc(STUDENT.standing.toLowerCase())}.</div>
+      ${flags.map(f=>`<div class="flagnote">${esc(f.long)}</div>`).join('')}
+      ${errs.length?`<h3>Rule errors</h3>${errs.map(x=>`<div class="issue"><b>${esc(x.it.code)}:</b> ${esc(x.m)}</div>`).join('')}`:''}
+      <h3>Student note</h3>
+      <div class="note">${S.sent.note?`“${esc(S.sent.note)}”`:'No note.'}</div>
+      <h3>Past terms</h3>
+      <div class="terms-mini">${past.map(t=>`<div><b>${termCredits(t.id)} cr</b>${esc(t.name.replace('Spring','Spr'))}</div>`).join('')}</div>
+    </aside>
+    <section class="adv-right">
+      <div class="readonly">Plan (read only). Click a course to comment on it. Hover a course to see its prerequisites.</div>
+      ${boardHTML('advisor')}
+      <div class="respond">
+        <h3>Your response${drafts.length?` <span class="state">· ${drafts.length} course comment${drafts.length>1?'s':''} will be sent</span>`:''}</h3>
+        <div class="resp-opts" role="radiogroup" aria-label="Response">${['Looks Good','No Comment','Recommendation'].map(r=>`<button role="radio" aria-checked="${advResp===r}" class="${advResp===r?'on':''}" data-resp="${r}">${r}</button>`).join('')}</div>
+        <textarea class="input" id="advText" placeholder="${advResp==='Recommendation'?'Explain your recommendation (required)':'Comments (optional)'}" aria-label="Comments">${esc(advText)}</textarea>
+        <button class="small go" id="sendFb" style="padding:10px 18px">Send response</button>
+      </div>
+    </section>
+  </div>`;
+}
+
+function wireView(){
+  const on=(id,fn)=>{const el=$('#'+id);if(el)el.addEventListener('click',fn)};
+  on('save',()=>toast('Plan saved.'));
+  on('send',openSend);
+  on('openFb',()=>{drawer='feedback';render()});
+  on('closeDrawer',()=>{drawer=null;render()});
+  on('goStudent',()=>setRole('student'));
+  const s=$('#search'); if(s) s.addEventListener('input',e=>{catQuery=e.target.value;const pos=e.target.selectionStart;render();const n=$('#search');n.focus();n.setSelectionRange(pos,pos)});
+  document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{catFilter=b.dataset.filter;render()}));
+  document.querySelectorAll('[data-pick]').forEach(b=>b.addEventListener('click',()=>addItem(b.dataset.pick)));
+  document.querySelectorAll('.drawer [data-apply], .drawer [data-dismiss]').forEach(b=>b.addEventListener('click',()=>handleCommentAction(b)));
+  document.querySelectorAll('[data-resp]').forEach(b=>b.addEventListener('click',()=>{advText=$('#advText').value;advResp=b.dataset.resp;render()}));
+  const t=$('#advText'); if(t) t.addEventListener('input',e=>advText=e.target.value);
+  on('sendFb',()=>{
+    if(!advResp){toast('Select a response first.');return}
+    if(advResp==='Recommendation'&&!advText.trim()){toast('A recommendation needs a comment.');$('#advText').focus();return}
+    S.feedback={resp:advResp,text:advText.trim(),at:now()};
+    S.comments.forEach(c=>{if(c.state==='draft')c.state='open'});
+    log(`Advisor responded: ${advResp}.`);
+    advResp=null;advText='';
+    render();toast('Response sent to the student.');
+  });
+}
+
+function setRole(r){
+  role=r;drawer=null;
+  $('#asStudent').classList.toggle('on',r==='student');$('#asAdvisor').classList.toggle('on',r==='advisor');
+  render();
+}
+$('#asStudent').addEventListener('click',()=>setRole('student'));
+$('#asAdvisor').addEventListener('click',()=>setRole('advisor'));
+$('#reset').addEventListener('click',()=>{S=seed();advResp=null;advText='';catQuery='';closeModal();setRole('student');toast('Data reset.')});
+window.addEventListener('resize',clearFocus);
+
+render();
+</script>
+</body>
+</html>
